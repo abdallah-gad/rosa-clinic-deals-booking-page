@@ -145,9 +145,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const formData = new FormData(form);
 
     const nationalityArabic =
-      nationalitySelect.value === "saudi"
+      nationalitySelect.value === "سعودي"
         ? "سعودي"
-        : nationalitySelect.value === "none_saudi"
+        : nationalitySelect.value === "غير سعودي"
           ? "غير سعودي"
           : "";
 
