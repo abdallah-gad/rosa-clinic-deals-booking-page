@@ -28,7 +28,15 @@ document.addEventListener("DOMContentLoaded", function () {
   const priceDisplay = document.getElementById("price");
 
   let basePrice = 0;
-  let discount = 0;
+  let discountRate = 0;
+  let appliedCoupon = "";
+  let currentPricing = {
+    basePrice: 0,
+    discountAmount: 0,
+    vatAmount: 0,
+    finalPrice: 0,
+    formatted: "يرجى اختيار العرض والفرع والجنسية",
+  };
 
   const offerPrices = {
     "ديرما بن + إبرة نضارة وتوريد شفاه": 500,
@@ -46,7 +54,7 @@ document.addEventListener("DOMContentLoaded", function () {
     "3 جلسات ليزر لمنطقة واحدة": 250,
     "3 جلسات ليزر جسم كامل للسيدات": 750,
     "3 جلسات ليزر جسم كامل للرجال": 850,
-    "5 زيارات لتكسير الدهون الموضعية بدون جراحة": 850
+    "5 زيارات لتكسير الدهون الموضعية بدون جراحة": 850,
   };
 
   offerSelect.addEventListener("change", function () {
@@ -59,7 +67,8 @@ document.addEventListener("DOMContentLoaded", function () {
   nationalitySelect.addEventListener("change", updatePrice);
 
   couponInput.addEventListener("input", function () {
-    discount = 0;
+    discountRate = 0;
+    appliedCoupon = "";
     couponMessage.innerHTML = "";
     updatePrice();
   });
@@ -68,10 +77,12 @@ document.addEventListener("DOMContentLoaded", function () {
     const code = couponInput.value.trim().toUpperCase();
 
     if (code === "W30") {
-      discount = 0.20;
+      discountRate = 0.2;
+      appliedCoupon = "W30";
       couponMessage.innerHTML = `<span class="text-green-600">✅ تم تطبيق خصم 20% بنجاح!</span>`;
     } else {
-      discount = 0;
+      discountRate = 0;
+      appliedCoupon = "";
       couponMessage.innerHTML = `<span class="text-red-500">❌ كود الخصم غير صحيح</span>`;
     }
     updatePrice();
@@ -79,20 +90,34 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function updatePrice() {
     if (basePrice === 0 || !branchSelect.value || !nationalitySelect.value) {
-      priceDisplay.innerText = "يرجى اختيار العرض والفرع والجنسية";
+      currentPricing = {
+        basePrice: basePrice,
+        discountAmount: 0,
+        vatAmount: 0,
+        finalPrice: 0,
+        formatted: "يرجى اختيار العرض والفرع والجنسية",
+      };
+      priceDisplay.innerText = currentPricing.formatted;
       return;
     }
 
-    // Apply coupon discount
-    let finalPrice = basePrice * (1 - discount);
+    const discountAmount = Math.round(basePrice * discountRate);
+    const afterDiscount = basePrice - discountAmount;
+    const vatAmount =
+      nationalitySelect.value === "none_saudi"
+        ? Math.round(afterDiscount * 0.15)
+        : 0;
+    const finalPrice = afterDiscount + vatAmount;
 
-    // Apply 15% tax for non-Saudi citizens
-    if (nationalitySelect.value === "none_saudi") {
-      finalPrice = finalPrice * 1.15;
-    }
+    currentPricing = {
+      basePrice: basePrice,
+      discountAmount: discountAmount,
+      vatAmount: vatAmount,
+      finalPrice: finalPrice,
+      formatted: `${finalPrice} ريال سعودي`,
+    };
 
-    finalPrice = Math.round(finalPrice);
-    priceDisplay.innerText = `${finalPrice} ريال سعودي`;
+    priceDisplay.innerText = currentPricing.formatted;
   }
 
   // ====================== FORM SUBMISSION TO GOOGLE SHEETS ======================
@@ -100,27 +125,53 @@ document.addEventListener("DOMContentLoaded", function () {
   const submitBtn = form.querySelector('button[type="submit"]');
   const successMsg = document.getElementById("successMessage");
 
+  // إخفاء رسالة النجاح عند بدء التفاعل مع الفورم لطلب جديد
+  form.addEventListener("input", function () {
+    if (!successMsg.classList.contains("hidden")) {
+      successMsg.classList.add("hidden");
+    }
+  });
+
   form.addEventListener("submit", function (e) {
     e.preventDefault();
 
-    // Button loading state
+    // تأكد من تحديث السعر قبل الإرسال
+    updatePrice();
+
     const originalBtnText = submitBtn.innerText;
     submitBtn.innerText = "جاري التسجيل...";
     submitBtn.disabled = true;
 
     const formData = new FormData(form);
 
-    // Extra fields handling using set instead of append to prevent duplicate keys
+    const nationalityArabic =
+      nationalitySelect.value === "saudi"
+        ? "سعودي"
+        : nationalitySelect.value === "none_saudi"
+          ? "غير سعودي"
+          : "";
+
+    const senderNameVal =
+      isGiftCheckbox.checked && form.sender_name
+        ? form.sender_name.value.trim() || "لا يوجد"
+        : "لا يوجد";
+
+    const senderPhoneVal =
+      isGiftCheckbox.checked && form.sender_phone
+        ? form.sender_phone.value.trim() || "لا يوجد"
+        : "لا يوجد";
+
+    formData.set("name", form.name.value.trim());
+    formData.set("phone", form.phone.value.trim());
+    formData.set("nationality", nationalityArabic);
     formData.set("is_gift", isGiftCheckbox.checked ? "نعم" : "لا");
-    formData.set(
-      "sender_name",
-      form.sender_name ? form.sender_name.value || "لا يوجد" : "لا يوجد",
-    );
-    formData.set(
-      "sender_phone",
-      form.sender_phone ? form.sender_phone.value || "لا يوجد" : "لا يوجد",
-    );
-    formData.set("copon", couponInput.value.trim() || "لم يتم استخدام كود");
+    formData.set("sender_name", senderNameVal);
+    formData.set("sender_phone", senderPhoneVal);
+    formData.set("copon", appliedCoupon || "لم يتم استخدام كود");
+    formData.set("base_price", String(currentPricing.basePrice));
+    formData.set("discount_amount", String(currentPricing.discountAmount));
+    formData.set("vat_amount", String(currentPricing.vatAmount));
+    formData.set("final_price", String(currentPricing.finalPrice));
 
     const scriptURL =
       "https://script.google.com/macros/s/AKfycbxE6CNZHrhDM4PPvyTefSC8IDH1zVlPnXr-0U0jMYIPySA1BNhnx2YTU51OrLlsQ_aL/exec";
@@ -131,23 +182,21 @@ document.addEventListener("DOMContentLoaded", function () {
       mode: "no-cors",
     })
       .then(() => {
-        // Success
-        successMsg.classList.remove("hidden");
         form.reset();
         giftFieldsDiv.classList.add("hidden");
+        giftInputs.forEach((input) => (input.required = false));
         couponMessage.innerHTML = "";
-        priceDisplay.innerText = "يرجى اختيار العرض والفرع والجنسية";
         basePrice = 0;
-        discount = 0;
+        discountRate = 0;
+        appliedCoupon = "";
+        updatePrice();
 
-        // Scroll to success message smoothly
+        // إظهار رسالة النجاح وإبقاؤها ظاهرة
+        successMsg.classList.remove("hidden");
         successMsg.scrollIntoView({ behavior: "smooth", block: "center" });
 
-        setTimeout(() => {
-          successMsg.classList.add("hidden");
-          submitBtn.innerText = originalBtnText;
-          submitBtn.disabled = false;
-        }, 6000);
+        submitBtn.innerText = originalBtnText;
+        submitBtn.disabled = false;
       })
       .catch((error) => {
         console.error("Error:", error);
