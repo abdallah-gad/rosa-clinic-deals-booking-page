@@ -1,4 +1,3 @@
-// js/main.js
 document.addEventListener("DOMContentLoaded", function () {
   // ====================== GIFT FIELDS TOGGLE ======================
   const isGiftCheckbox = document.getElementById("is_gift");
@@ -57,9 +56,20 @@ document.addEventListener("DOMContentLoaded", function () {
     "5 زيارات لتكسير الدهون الموضعية بدون جراحة": 850,
   };
 
+  function isNonSaudi() {
+    const val = (nationalitySelect.value || "").trim();
+    return val === "غير سعودي" || val === "none_saudi";
+  }
+
+  function getNationalityArabic() {
+    const val = (nationalitySelect.value || "").trim();
+    if (val === "سعودي" || val === "saudi") return "سعودي";
+    if (val === "غير سعودي" || val === "none_saudi") return "غير سعودي";
+    return val;
+  }
+
   offerSelect.addEventListener("change", function () {
-    const selectedOffer = this.value;
-    basePrice = offerPrices[selectedOffer] || 0;
+    basePrice = offerPrices[this.value] || 0;
     updatePrice();
   });
 
@@ -103,10 +113,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const discountAmount = Math.round(basePrice * discountRate);
     const afterDiscount = basePrice - discountAmount;
-    const vatAmount =
-      nationalitySelect.value === "none_saudi"
-        ? Math.round(afterDiscount * 0.15)
-        : 0;
+    const vatAmount = isNonSaudi() ? Math.round(afterDiscount * 0.15) : 0;
     const finalPrice = afterDiscount + vatAmount;
 
     currentPricing = {
@@ -125,7 +132,6 @@ document.addEventListener("DOMContentLoaded", function () {
   const submitBtn = form.querySelector('button[type="submit"]');
   const successMsg = document.getElementById("successMessage");
 
-  // إخفاء رسالة النجاح عند بدء التفاعل مع الفورم لطلب جديد
   form.addEventListener("input", function () {
     if (!successMsg.classList.contains("hidden")) {
       successMsg.classList.add("hidden");
@@ -134,8 +140,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-
-    // تأكد من تحديث السعر قبل الإرسال
     updatePrice();
 
     const originalBtnText = submitBtn.innerText;
@@ -143,13 +147,6 @@ document.addEventListener("DOMContentLoaded", function () {
     submitBtn.disabled = true;
 
     const formData = new FormData(form);
-
-    const nationalityArabic =
-      nationalitySelect.value === "سعودي"
-        ? "سعودي"
-        : nationalitySelect.value === "غير سعودي"
-          ? "غير سعودي"
-          : "";
 
     const senderNameVal =
       isGiftCheckbox.checked && form.sender_name
@@ -163,7 +160,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     formData.set("name", form.name.value.trim());
     formData.set("phone", form.phone.value.trim());
-    formData.set("nationality", nationalityArabic);
+    formData.set("nationality", getNationalityArabic());
     formData.set("is_gift", isGiftCheckbox.checked ? "نعم" : "لا");
     formData.set("sender_name", senderNameVal);
     formData.set("sender_phone", senderPhoneVal);
@@ -191,7 +188,6 @@ document.addEventListener("DOMContentLoaded", function () {
         appliedCoupon = "";
         updatePrice();
 
-        // إظهار رسالة النجاح وإبقاؤها ظاهرة
         successMsg.classList.remove("hidden");
         successMsg.scrollIntoView({ behavior: "smooth", block: "center" });
 
