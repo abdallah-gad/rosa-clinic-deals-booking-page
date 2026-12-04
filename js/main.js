@@ -1,48 +1,5 @@
 // js/main.js
 document.addEventListener("DOMContentLoaded", function () {
-  // ====================== LIMITED OFFER COUNTDOWN ======================
-  // يضبط عداد 48 ساعة تلقائياً لكل زائر ويمكنك تغييره لأيام أو ساعات حسب الحملة
-  const OFFER_DURATION_HOURS = 48;
-  const STORAGE_KEY = "rosa_offer_deadline_v1";
-
-  let deadline = Number(localStorage.getItem(STORAGE_KEY));
-  if (!deadline || deadline <= Date.now()) {
-    deadline = Date.now() + OFFER_DURATION_HOURS * 60 * 60 * 1000;
-    localStorage.setItem(STORAGE_KEY, String(deadline));
-  }
-
-  const daysEl = document.getElementById("cd-days");
-  const hoursEl = document.getElementById("cd-hours");
-  const minsEl = document.getElementById("cd-mins");
-  const secsEl = document.getElementById("cd-secs");
-
-  function pad2(num) {
-    return String(Math.max(0, num)).padStart(2, "0");
-  }
-
-  function updateCountdown() {
-    let diff = deadline - Date.now();
-    if (diff <= 0) {
-      deadline = Date.now() + OFFER_DURATION_HOURS * 60 * 60 * 1000;
-      localStorage.setItem(STORAGE_KEY, String(deadline));
-      diff = deadline - Date.now();
-    }
-
-    const totalSeconds = Math.floor(diff / 1000);
-    const days = Math.floor(totalSeconds / 86400);
-    const hours = Math.floor((totalSeconds % 86400) / 3600);
-    const mins = Math.floor((totalSeconds % 3600) / 60);
-    const secs = totalSeconds % 60;
-
-    if (daysEl) daysEl.innerText = pad2(days);
-    if (hoursEl) hoursEl.innerText = pad2(hours);
-    if (minsEl) minsEl.innerText = pad2(mins);
-    if (secsEl) secsEl.innerText = pad2(secs);
-  }
-
-  updateCountdown();
-  setInterval(updateCountdown, 1000);
-
   // ====================== GIFT FIELDS TOGGLE ======================
   const isGiftCheckbox = document.getElementById("is_gift");
   const giftFieldsDiv = document.getElementById("gift_fields");
